@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>For You ❤️</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --rose:    #c0485a;
+      --blush:   #f5d6dc;
+      --deep:    #6b1a2a;
+      --cream:   #fdf6f0;
+      --gold:    #c9a96e;
+      --shadow:  rgba(107, 26, 42, 0.18);
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 60% 40%, #f9e4ea 0%, #f5d0d8 40%, #edd0d8 100%);
+      font-family: 'Cormorant Garamond', serif;
+      color: var(--deep);
+      cursor: default;
+    }
+
+    /* ── Canvas for hearts ── */
+    #heartCanvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Main stage ── */
+    .stage {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      gap: 24px;
+      padding: 24px;
+    }
+
+    /* ── Title ── */
+    .title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.6rem, 5vw, 3rem);
+      font-weight: 400;
+      letter-spacing: 0.18em;
+      color: var(--deep);
+      text-transform: uppercase;
+      opacity: 0;
+      transform: translateY(-20px);
+      animation: fadeDown 1.2s ease forwards 0.4s;
+    }
+
+    .title span {
+      color: var(--rose);
+    }
+
+    /* ── Divider ── */
+    .divider {
+      width: 120px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      opacity: 0;
+      animation: fadeIn 1s ease forwards 1s;
+    }
+
+    /* ── Envelope / Letter ── */
+    .envelope-wrap {
+      opacity: 0;
+      animation: fadeIn 1.2s ease forwards 1.4s;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .envelope {
+      width: clamp(260px, 60vw, 420px);
+      height: clamp(170px, 28vw, 260px);
+      position: relative;
+      cursor: pointer;
+      perspective: 900px;
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .envelope.vanish {
+      opacity: 0;
+      transform: scale(0.85);
+      pointer-events: none;
+    }
+
+    /* envelope body */
+    .env-body {
+      width: 100%;
+      height: 100%;
+      background: var(--cream);
+      border-radius: 4px 4px 10px 10px;
+      box-shadow: 0 12px 40px var(--shadow), 0 2px 8px rgba(0,0,0,0.08);
+      position: absolute;
+      bottom: 0;
+      overflow: hidden;
+    }
+
+    /* side triangles */
+    .env-body::before {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0;
+      border-style: solid;
+      border-width: 0 0 130px 210px;
+      border-color: transparent transparent #f0d8de transparent;
+    }
+    .env-body::after {
+      content: '';
+      position: absolute;
+      bottom: 0; right: 0;
+      border-style: solid;
+      border-width: 130px 210px 0 0;
+      border-color: transparent #f0d8de transparent transparent;
+    }
+
+    /* bottom triangle */
+    .env-bottom {
+      position: absolute;
+      bottom: 0; left: 0;
+      width: 0; height: 0;
+      border-style: solid;
+      border-width: 0 210px 130px 210px;
+      border-color: transparent transparent #e8c8d2 transparent;
+    }
+
+    /* flap */
+    .env-flap {
+      position: absolute;
+      top: 0; left: 0;
+      width: 0; height: 0;
+      border-style: solid;
+      border-width: 130px 210px 0 210px;
+      border-color: #e8c8d2 transparent transparent transparent;
+      transform-origin: top center;
+      transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 3;
+    }
+
+    .envelope.open .env-flap {
+      transform: rotateX(180deg);
+    }
+
+    /* seal */
+    .seal {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 48px;
+      height: 48px;
+      background: radial-gradient(circle, var(--rose), var(--deep));
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      z-index: 4;
+      box-shadow: 0 2px 10px var(--shadow);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .envelope.open .seal {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.5);
+    }
+
+    /* hint text */
+    .hint {
+      position: absolute;
+      bottom: -28px;
+      width: 100%;
+      text-align: center;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      color: var(--rose);
+      opacity: 0.7;
+      font-style: italic;
+      transition: opacity 0.3s;
+    }
+
+    /* ── Letter card ── (lives outside the envelope in the DOM) */
+    .letter-card {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -40px);
+      width: clamp(300px, 80vw, 600px);
+      max-height: 78vh;
+      overflow-y: auto;
+      background: var(--cream);
+      border-radius: 8px;
+      padding: 40px 44px 36px;
+      box-shadow: 0 8px 40px var(--shadow), 0 2px 12px rgba(0,0,0,0.06);
+      opacity: 0;
+      z-index: 10;
+      transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.34, 1.2, 0.64, 1);
+      scrollbar-width: thin;
+      scrollbar-color: var(--gold) transparent;
+    }
+
+    .letter-card::-webkit-scrollbar {
+      width: 4px;
+    }
+    .letter-card::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .letter-card::-webkit-scrollbar-thumb {
+      background: var(--gold);
+      border-radius: 4px;
+    }
+
+    .letter-card.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+    }
+
+    .letter-date {
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .letter-salutation {
+      font-size: 1.3rem;
+      font-style: italic;
+      color: var(--rose);
+      margin-bottom: 12px;
+    }
+
+    .letter-body {
+      font-size: 1rem;
+      line-height: 1.9;
+      color: var(--deep);
+      font-weight: 300;
+    }
+
+    .letter-sign {
+      margin-top: 20px;
+      font-style: italic;
+      color: var(--rose);
+      font-size: 1.15rem;
+      text-align: right;
+    }
+
+    /* ── Music button ── */
+    .music-btn {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--cream);
+      border: 1.5px solid var(--gold);
+      box-shadow: 0 4px 18px var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      cursor: pointer;
+      z-index: 100;
+      opacity: 0;
+      animation: fadeIn 1s ease forwards 2.5s;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .music-btn:hover {
+      transform: scale(1.1);
+      box-shadow: 0 8px 28px var(--shadow);
+    }
+    .music-btn.playing { animation: pulse 2s infinite; }
+
+    /* ── Animations ── */
+    @keyframes fadeDown {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 4px 18px var(--shadow); }
+      50% { box-shadow: 0 4px 28px rgba(192, 72, 90, 0.4); }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="heartCanvas"></canvas>
+
+<div class="stage">
+  <h1 class="title">Happy <span>Valentine's</span> Day</h1>
+  <div class="divider"></div>
+
+  <div class="envelope-wrap">
+    <div class="envelope" id="envelope" onclick="openEnvelope()">
+      <div class="env-body"></div>
+      <div class="env-bottom"></div>
+      <div class="env-flap"></div>
+      <div class="seal">💌</div>
+      <div class="hint">tap to open</div>
+    </div>
+  </div>
+
+  <!-- Letter lives outside the envelope so it is never clipped -->
+  <div class="letter-card" id="letterCard">
+    <div class="letter-date">February 14th</div>
+    <div class="letter-salutation">To my dearest Kristine,</div>
+    <div class="letter-body">
+      Hi po Kristine, 
+      so ayun, I just really wanted to say happy valentine's day to you. 
+      Thank you so much for being my cutie patootie omega bottom. 
+      I really enjoy and value the things we have 
+      even though we aren't really a couple yet. 
+      Kahit kupal ka, I still love you BWAHAAHHA.<br><br>
+      I took my time into making this because I saw something similar in FaceBook 
+      and I wanted to be unique GAHAHAAHA, but I didnt do anything you see in here, 
+      I prompted it to AI, then I finalize the writings and code by editing it. 
+      Though I still went on to set it up in GitHub, 
+      I studied how it works then yung coding is AI na bahala.<br><br>
+      Ayun lang naman, anyways Mwaaaah (≡^∇^≡)
+      (Pls wag mo papakita to sa iba, nahihiya ako 🥺)
+    </div>
+    <div class="letter-sign">— Yours, always</div>
+  </div>
+</div>
+
+<!-- Music toggle -->
+<button class="music-btn" id="musicBtn" onclick="toggleMusic()" title="Toggle music">♪</button>
+
+<script>
+  /* ── Falling hearts ── */
+  const canvas = document.getElementById('heartCanvas');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const HEARTS = [];
+  const COLORS = ['#c0485a','#e8849a','#f5b8c4','#d4607a','#a83050','#f0c0ca'];
+
+  function heartPath(cx, cy, size) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(size, size);
+    ctx.beginPath();
+    ctx.moveTo(0, -0.4);
+    ctx.bezierCurveTo( 0.5, -1,  1.2, -0.1,  0,  0.8);
+    ctx.bezierCurveTo(-1.2, -0.1, -0.5, -1,   0, -0.4);
+    ctx.closePath();
+    ctx.restore();
+  }
+
+  function spawnHeart() {
+    HEARTS.push({
+      x: Math.random() * canvas.width,
+      y: canvas.height + 20,
+      size: 6 + Math.random() * 14,
+      speed: 0.5 + Math.random() * 1.2,
+      drift: (Math.random() - 0.5) * 0.6,
+      alpha: 0.15 + Math.random() * 0.45,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)],
+      wobble: Math.random() * Math.PI * 2,
+      wobbleSpeed: 0.01 + Math.random() * 0.02,
+    });
+  }
+
+  let frame = 0;
+  function animateHearts() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    frame++;
+    if (frame % 18 === 0) spawnHeart();
+
+    for (let i = HEARTS.length - 1; i >= 0; i--) {
+      const h = HEARTS[i];
+      h.y -= h.speed;
+      h.wobble += h.wobbleSpeed;
+      h.x += Math.sin(h.wobble) * 0.8 + h.drift;
+
+      ctx.globalAlpha = h.alpha;
+      ctx.fillStyle = h.color;
+      heartPath(h.x, h.y, h.size);
+      ctx.fill();
+
+      if (h.y < -30) HEARTS.splice(i, 1);
+    }
+
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(animateHearts);
+  }
+  animateHearts();
+
+  /* ── Envelope open ── */
+  function openEnvelope() {
+    const env = document.getElementById('envelope');
+    const letter = document.getElementById('letterCard');
+
+    // Step 1: flip the flap open
+    env.classList.add('open');
+
+    // Step 2: after flap animation, fade envelope out and show letter
+    setTimeout(() => {
+      env.classList.add('vanish');
+      letter.style.display = 'block';
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          letter.classList.add('visible');
+        });
+      });
+    }, 750);
+  }
+
+  /* ── Music ── */
+  // Uses Web Audio API to generate a soft, ambient tone loop
+  let audioCtx = null;
+  let musicPlaying = false;
+  let gainNode = null;
+  let masterGain = null;
+  let oscillators = [];
+
+  function startMusic() {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+    masterGain.gain.linearRampToValueAtTime(0.18, audioCtx.currentTime + 2);
+    masterGain.connect(audioCtx.destination);
+
+    // Gentle chord: A minor feel (A3, C4, E4, A4)
+    const notes = [220, 261.63, 329.63, 440, 523.25];
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = i === 0 ? 0.6 : 0.35;
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start();
+      oscillators.push(osc);
+    });
+
+    // Subtle tremolo
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    lfo.frequency.value = 0.3;
+    lfoGain.gain.value = 0.04;
+    lfo.connect(lfoGain);
+    lfoGain.connect(masterGain.gain);
+    lfo.start();
+    oscillators.push(lfo);
+  }
+
+  function stopMusic() {
+    if (!masterGain) return;
+    masterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.5);
+    setTimeout(() => {
+      oscillators.forEach(o => { try { o.stop(); } catch(e) {} });
+      oscillators = [];
+      audioCtx.close();
+      audioCtx = null;
+    }, 1600);
+  }
+
+  function toggleMusic() {
+    const btn = document.getElementById('musicBtn');
+    if (!musicPlaying) {
+      startMusic();
+      btn.textContent = '♫';
+      btn.classList.add('playing');
+    } else {
+      stopMusic();
+      btn.textContent = '♪';
+      btn.classList.remove('playing');
+    }
+    musicPlaying = !musicPlaying;
+  }
+</script>
+</body>
+</html>
